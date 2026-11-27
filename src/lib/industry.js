@@ -12,7 +12,7 @@ const RULES = [
     ['Construction & Home Services', /construction|contractor|roofing|plumb|electrician|hvac|heating|air conditioning|renovation|remodel|painter|flooring|landscap|pest control|cleaning service|handyman|glass repair|carpenter|masonry/],
     ['Hospitality & Food Services', /restaurant|cafe|coffee shop|bakery|cater|hotel|motel|hostel|resort|bar and grill|food truck|pub|lodging/],
     ['Beauty & Personal Care', /salon|barber|spa|beauty|cosmetic|nail studio|hairdresser|massage|skin care|tattoo/],
-    ['Automotive & Transportation', /car rental|rental car|auto rental|car hire|auto repair|car repair|car dealer|automotive|mechanic|tire shop|vehicle|transport|logistic|trucking|taxi|limousine|car wash|moving company|courier/],
+    ['Automotive & Transportation', /auto repair|car repair|car dealer|automotive|mechanic|tire shop|vehicle|transport|logistic|trucking|taxi|limousine|car wash|moving company|courier/],
     ['Education & Training', /school|college|university|tutor|education|training center|academy|daycare|preschool|child care|learning center/],
     ['Technology & IT Services', /software|information technology|it service|computer repair|web develop|app develop|cybersecurity|tech consult|digital service/],
     ['Marketing & Creative Services', /marketing|advertising|seo agenc|design studio|graphic design|photograph|video production|public relation|branding agenc/],

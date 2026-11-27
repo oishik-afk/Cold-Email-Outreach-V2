@@ -3,16 +3,10 @@
  */
 import { emailType } from './websiteExtract.js';
 import { scoreLead } from './scoring.js';
-import { classifyIndustry } from './industry.js';
-import { assessSize } from './sme.js';
-import { evaluateLocation } from './locationFilter.js';
-import { evaluateCategory } from './categoryFilter.js';
+import { classifyIndustry, assessMsme } from './industry.js';
 import { selectPrimaryEmail } from './emailPriority.js';
 
 export function buildLead(place, site, ctx = {}) {
-    const employeeEvidence = ctx.employeeEvidence || site?.employeeEvidence || null;
-    const categoryCheck = evaluateCategory(place.category, ctx.searchTerm || place.searchTerm, ctx.categoryMatchMode || 'strict');
-    const locationCheck = evaluateLocation(place, ctx.resolvedLocation || ctx.location || place.searchLocation, ctx.locationMode || 'city_only');
     const owner = place.owner || site?.owner || null;
     const emails = [...new Set([owner?.email, ...(site?.emails || []), ...(place.emails || [])].filter(Boolean).map((v) => String(v).toLowerCase().trim()))];
     const hunterContacts = site?.hunterContacts || [];
@@ -30,9 +24,7 @@ export function buildLead(place, site, ctx = {}) {
         businessName: place.name || null,
         category: place.category || null,
         ...classifyIndustry(place.category, ctx.searchTerm || place.searchTerm),
-        ...assessSize(employeeEvidence, 'Canada'),
-        ...locationCheck,
-        ...categoryCheck,
+        ...assessMsme(),
         address: place.address || null,
         city: place.city || null,
         state: place.state || null,
@@ -91,10 +83,6 @@ export function buildLead(place, site, ctx = {}) {
 }
 
 export function passesFilters(lead, input) {
-    if (input.locationMode !== 'any' && !lead.locationMatched) return false;
-    if (input.categoryMatchMode !== 'any' && !lead.categoryMatched) return false;
-    if (input.smeFilter === 'evidence_only' && lead.smeProspectStatus !== 'SME candidate - employee evidence') return false;
-    if (input.smeFilter === 'exclude_large' && lead.smeProspectStatus === 'Not SME - employee evidence') return false;
     if (input.onlyWithEmail && !lead.email) return false;
     if (input.onlyWithoutWebsite && lead.website) return false;
     if (input.minLeadScore && lead.leadScore < input.minLeadScore) return false;

@@ -9,12 +9,10 @@
 import { Actor, log } from 'apify';
 import { PlaywrightCrawler } from 'crawlee';
 import { createMapsRouterHandlers, searchUrl, LABELS } from './maps.js';
-import { buildGrid } from './lib/geo.js';
+import { geocode, buildGrid } from './lib/geo.js';
 import { crawlWebsites } from './lib/siteCrawler.js';
 import { buildLead, passesFilters } from './lib/output.js';
 import { enrichWithHunter } from './lib/hunter.js';
-import { evaluateLocation, resolveTargetLocation } from './lib/locationFilter.js';
-import { evaluateCategory } from './lib/categoryFilter.js';
 
 await Actor.init();
 
@@ -25,11 +23,6 @@ const input = {
     maxPlacesPerSearch: raw.maxPlacesPerSearch ?? 40,
     deepSearch: raw.deepSearch ?? false,
     gridSize: raw.gridSize ?? 3,
-    locationMode: raw.locationMode || 'city_only',
-    geoapifyApiKey: raw.geoapifyApiKey || process.env.GEOAPIFY_API_KEY || null,
-    smeFilter: raw.smeFilter || 'exclude_large',
-    categoryMatchMode: raw.categoryMatchMode || 'strict',
-    employeeEvidenceOverrides: raw.employeeEvidenceOverrides || {},
     language: raw.language || 'en',
     skipClosedPlaces: raw.skipClosedPlaces ?? true,
     scrapeWebsites: raw.scrapeWebsites ?? true,
@@ -67,35 +60,16 @@ const state = await Actor.useState('LEADS_STATE', {
     sitePages: {}, // placeKey -> [page extraction]
     pushed: {}, // placeKey -> true
     hunterCache: {}, // domain -> Hunter result (never pay twice for a domain)
-    locationCache: {}, // location -> resolved administrative boundary
-    stats: { places: 0, pushed: 0, filtered: 0, closed: 0, outsideArea: 0, wrongCategory: 0 },
+    stats: { places: 0, pushed: 0, filtered: 0, closed: 0 },
 });
 
 async function pushLead(place, site) {
     if (state.pushed[place.placeKey]) return;
     state.pushed[place.placeKey] = true;
-    const domain = (() => { try { return new URL(place.website).hostname.replace(/^www\./i, '').toLowerCase(); } catch { return null; } })();
-    const sizeOverride = (domain && input.employeeEvidenceOverrides[domain]) || input.employeeEvidenceOverrides[place.name] || null;
-    const lead = buildLead(place, site, {
-        searchTerm: place.searchTerm, location: place.searchLocation,
-        resolvedLocation: locationByQuery[place.searchLocation], locationMode: input.locationMode,
-        categoryMatchMode: input.categoryMatchMode, employeeEvidence: sizeOverride,
-    });
+    const lead = buildLead(place, site, { searchTerm: place.searchTerm, location: place.searchLocation });
     if (!passesFilters(lead, input)) { state.stats.filtered += 1; return; }
     await Actor.pushData(lead);
     state.stats.pushed += 1;
-}
-
-// Resolve each requested location ONCE before discovering businesses.
-// With a Geoapify key, compare real business coordinates to the administrative
-// polygon. Without one, conservatively compare address locality fields.
-state.locationCache ||= {};
-const locationByQuery = {};
-for (const location of input.locations) {
-    locationByQuery[location] = input.locationMode === 'any' ? { query: location, geometry: null, box: null, resolution: 'disabled' } : await resolveTargetLocation(location, {
-        apiKey: input.geoapifyApiKey, cache: state.locationCache, log,
-    });
-    log.info(`Area ${location}: ${locationByQuery[location].resolution}`);
 }
 
 // ---------------- Stage 1: Google Maps ----------------
@@ -106,18 +80,6 @@ const handlers = createMapsRouterHandlers({
         if (state.places[place.placeKey]) return;
         if (input.skipClosedPlaces && (place.permanentlyClosed || place.temporarilyClosed)) {
             state.stats.closed += 1;
-            return;
-        }
-        const check = evaluateLocation(place, locationByQuery[location] || location, input.locationMode);
-        if (!check.locationMatched) {
-            state.stats.outsideArea = (state.stats.outsideArea || 0) + 1;
-            log.info(`Outside target: ${place.name} (${place.city || place.address || 'unknown'}): ${check.locationReason}`);
-            return;
-        }
-        const categoryCheck = evaluateCategory(place.category, term, input.categoryMatchMode);
-        if (!categoryCheck.categoryMatched) {
-            state.stats.wrongCategory = (state.stats.wrongCategory || 0) + 1;
-            log.info(`Unrelated category: ${place.name} (${place.category || 'unknown'}) for ${term}`);
             return;
         }
         place.searchTerm = term;
@@ -136,7 +98,7 @@ for (const term of input.searchTerms) {
     for (const location of input.locations) {
         const searchKey = `${term}|${location}`.toLowerCase();
         if (input.deepSearch) {
-            const box = locationByQuery[location]?.box;
+            const box = await geocode(location);
             if (box) {
                 const { cells, zoom } = buildGrid(box, input.gridSize);
                 log.info(`Deep search "${term}" in ${box.displayName}: ${cells.length} grid cells @ zoom ${zoom}`);
@@ -228,8 +190,8 @@ if (input.scrapeWebsites && withSite.length) {
 // Any leftovers (e.g. scrapeWebsites disabled mid-run)
 for (const place of Object.values(state.places)) await pushLead(place, null);
 
-const summary = { ...state.stats, finishedAt: new Date().toISOString(), input: { ...input, hunterApiKey: input.hunterApiKey ? '***' : null, geoapifyApiKey: input.geoapifyApiKey ? '***' : null } };
+const summary = { ...state.stats, finishedAt: new Date().toISOString(), input: { ...input, hunterApiKey: input.hunterApiKey ? '***' : null } };
 await Actor.setValue('RUN_SUMMARY', summary);
-await Actor.setStatusMessage(`Done: ${state.stats.pushed} leads saved (${state.stats.filtered} filtered, ${state.stats.outsideArea || 0} outside target area, ${state.stats.wrongCategory || 0} unrelated categories, ${state.stats.closed} closed skipped).`, { isStatusMessageTerminal: true });
+await Actor.setStatusMessage(`Done: ${state.stats.pushed} leads saved (${state.stats.filtered} filtered out, ${state.stats.closed} closed skipped).`, { isStatusMessageTerminal: true });
 log.info('Summary', summary);
 await Actor.exit();

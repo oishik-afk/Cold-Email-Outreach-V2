@@ -130,9 +130,7 @@ export async function extractPlace(page) {
     });
 
     const url = page.url();
-    // !3d/!4d represent the selected place, whereas @lat,lng is often the
-    // camera centre and must NEVER be used for strict boundary validation.
-    const coords = url.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+    const coords = url.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
     const pid = url.match(/!19s(ChIJ[^!?&]+)/);
     return {
         ...d,

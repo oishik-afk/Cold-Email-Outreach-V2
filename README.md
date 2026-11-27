@@ -125,8 +125,3 @@ The Actor **can discover** local small and medium enterprises using relevant Goo
 The `email` column now prioritizes **decision-maker addresses** (Hunter `decision_maker` or owner/leadership titles), then **named/person addresses**, then **generic company inboxes**. Among contacts in the same tier, valid verification and confidence improve ranking. Hunter contacts marked invalid are not selected as primary. The `emailPriority` output indicates `decision_maker`, `person`, or `generic`. The `allEmails` and `emailContacts` fields continue to retain all collected addresses without this filtering. The primary selection is made in `src/lib/emailPriority.js` and tested in `test/emailPriority.test.js`.
 
 Hunter results and owner labels are only as reliable as the supplied source metadata. If Hunter returns only a generic address, the generic inbox remains the primary email.
-
-
-## Dynamic worldwide location filtering (new)
-
-Location checks are no longer hardcoded for Toronto. The **Locations** input sets the target boundary for each query. For precise municipal or administrative polygons, add a **Geoapify API key** in Actor input (`geoapifyApiKey`) or use the secret environment variable `GEOAPIFY_API_KEY`. Business coordinates are tested against the selected polygon. Without the key or when coordinates/polygons are unavailable, the Actor falls back to conservative address locality matching; false exclusions are possible. See `DYNAMIC_LOCATION_UPDATE.md` for configuration, costs, and limitations.

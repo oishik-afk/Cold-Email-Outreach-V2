@@ -188,67 +188,6 @@
       "minimum": 1,
       "maximum": 1000,
       "description": "Maximum total emails to retrieve per company. Hunter pages results with offset; higher caps can consume more API credits."
-    },
-    "locationMode": {
-      "title": "Target area filter",
-      "type": "string",
-      "editor": "select",
-      "enum": [
-        "city_only",
-        "any"
-      ],
-      "enumTitles": [
-        "Only within the entered location (administrative polygon if Geoapify key provided; address fallback otherwise)",
-        "No location filter (include nearby areas)"
-      ],
-      "default": "city_only",
-      "description": "Applies separately to every location entered. Geoapify key enables polygon-based boundaries for cities, states, regions and countries; without it, strict locality matching can exclude some valid neighborhoods."
-    },
-    "smeFilter": {
-      "title": "Canadian SME prospect filter",
-      "type": "string",
-      "editor": "select",
-      "enum": [
-        "exclude_large",
-        "evidence_only",
-        "all"
-      ],
-      "enumTitles": [
-        "Include possible SMEs with unknown size; exclude known large",
-        "Only employee-evidence-supported SME candidates",
-        "All sizes, including large businesses"
-      ],
-      "default": "exclude_large",
-      "description": "Google Maps does not supply company-wide employee counts. Only websites with structured numberOfEmployees data can be size-classified here; all others remain unknown. This does not verify official SME status."
-    },
-    "categoryMatchMode": {
-      "title": "Match business type precisely",
-      "type": "string",
-      "editor": "select",
-      "enum": [
-        "strict",
-        "any"
-      ],
-      "enumTitles": [
-        "Filter unrelated Google Maps categories (car rental excludes taxi)",
-        "Keep all categories Google Maps returns"
-      ],
-      "default": "strict",
-      "description": "Prevents unwanted taxi/limousine listings for car-rental searches. Specific rules exist for car rental, dental, taxi and home renovation."
-    },
-    "employeeEvidenceOverrides": {
-      "title": "Optional externally researched company employee counts",
-      "type": "object",
-      "editor": "json",
-      "description": "Optional lookup keyed by website domain or exact business name, e.g. {\"example.ca\":{\"min\":8,\"max\":12,\"source\":\"company_website\",\"sourceUrl\":\"https://example.ca/about\"}}. Only use reliable COMPANY-WIDE employee counts; otherwise leave empty. This supports SME prospect classification, not official verification.",
-      "default": {}
-    },
-    "geoapifyApiKey": {
-      "title": "Geoapify API key for accurate location boundaries (recommended)",
-      "type": "string",
-      "editor": "textfield",
-      "isSecret": true,
-      "description": "Optional: geocoding and administrative boundary lookup for each input location. Needed for reliable municipal limits (including neighborhoods and boroughs). Set secret input or GEOAPIFY_API_KEY environment variable. Additional API usage/credits may apply."
     }
   },
   "required": [

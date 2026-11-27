@@ -4,22 +4,17 @@
   "views": {
     "leads": {
       "title": "Cold leads",
-      "description": "Marketing opportunity score (not lead engagement), strict city filtering, and evidence-qualified SME prospect fields.",
+      "description": "Outreach-ready view with broad industry classification and explicitly unverified MSME status.",
       "transformation": {
         "fields": [
           "leadTier",
           "leadScore",
           "businessName",
           "category",
-          "categoryMatched",
           "industry",
           "industrySource",
           "industryConfidence",
           "msmeStatus",
-          "smeProspectStatus",
-          "employeeCountMin",
-          "employeeCountMax",
-          "employeeCountSource",
           "businessSize",
           "ownerName",
           "ownerTitle",
@@ -30,9 +25,6 @@
           "phone",
           "website",
           "city",
-          "locationMatched",
-          "locationMethod",
-          "locationReason",
           "address",
           "rating",
           "reviewsCount",
@@ -44,7 +36,7 @@
         "component": "table",
         "properties": {
           "leadTier": {
-            "label": "Opportunity level",
+            "label": "Tier",
             "format": "text"
           },
           "leadScore": {
@@ -134,38 +126,6 @@
           "emailPriority": {
             "label": "Email category",
             "format": "text"
-          },
-          "smeProspectStatus": {
-            "label": "SME prospect",
-            "format": "text"
-          },
-          "employeeCountMin": {
-            "label": "Employees min",
-            "format": "number"
-          },
-          "employeeCountMax": {
-            "label": "Employees max",
-            "format": "number"
-          },
-          "employeeCountSource": {
-            "label": "Employee data source",
-            "format": "text"
-          },
-          "locationMatched": {
-            "label": "Within target city",
-            "format": "boolean"
-          },
-          "locationReason": {
-            "label": "Area result",
-            "format": "text"
-          },
-          "categoryMatched": {
-            "label": "Business type matched",
-            "format": "boolean"
-          },
-          "locationMethod": {
-            "label": "Location verification method",
-            "format": "text"
           }
         }
       }
@@ -179,10 +139,6 @@
           "industrySource",
           "industryConfidence",
           "msmeStatus",
-          "smeProspectStatus",
-          "employeeCountMin",
-          "employeeCountMax",
-          "employeeCountSource",
           "businessSize",
           "ownerStatus",
           "ownerName",
@@ -254,34 +210,6 @@
           },
           "emailPriority": {
             "label": "Email category",
-            "format": "text"
-          },
-          "smeProspectStatus": {
-            "label": "SME prospect",
-            "format": "text"
-          },
-          "employeeCountMin": {
-            "label": "Employees min",
-            "format": "number"
-          },
-          "employeeCountMax": {
-            "label": "Employees max",
-            "format": "number"
-          },
-          "employeeCountSource": {
-            "label": "Employee data source",
-            "format": "text"
-          },
-          "locationMatched": {
-            "label": "Within target city",
-            "format": "boolean"
-          },
-          "locationReason": {
-            "label": "Area result",
-            "format": "text"
-          },
-          "locationMethod": {
-            "label": "Location verification method",
             "format": "text"
           }
         }
