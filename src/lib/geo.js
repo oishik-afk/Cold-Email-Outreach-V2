@@ -1,25 +1,8 @@
 /**
- * Location helpers: geocode a free-text location (OpenStreetMap Nominatim)
- * and split its bounding box into a grid so we can get past Google Maps'
- * ~120-results-per-search cap (same idea as Apify's built-in "deep" search).
+ * Local geometry/grid utilities for Google Maps discovery.
+ * Location boundary resolution is implemented in locationFilter.js using
+ * Geoapify (optional) rather than the public OSMF Nominatim geocoding service.
  */
-import { log } from 'apify';
-
-export async function geocode(location) {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(location)}`;
-    try {
-        const res = await fetch(url, { headers: { 'User-Agent': 'apify-maps-lead-scraper/1.0 (lead research)' } });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const [hit] = await res.json();
-        if (!hit) return null;
-        const [south, north, west, east] = hit.boundingbox.map(Number);
-        return { lat: Number(hit.lat), lng: Number(hit.lon), south, north, west, east, displayName: hit.display_name };
-    } catch (err) {
-        log.warning(`Geocoding failed for "${location}": ${err.message}. Falling back to plain text search.`);
-        return null;
-    }
-}
-
 /** Returns gridSize x gridSize cell centres + a zoom level suited to the cell size. */
 export function buildGrid(box, gridSize) {
     const n = Math.max(1, Math.min(10, gridSize));

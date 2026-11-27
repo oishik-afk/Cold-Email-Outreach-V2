@@ -1,3 +1,4 @@
+import { extractEmployeeEvidence } from './sme.js';
 /**
  * Website enrichment: emails, phones, socials, owner/decision-maker names,
  * and a lightweight marketing audit (SEO / PPC / web-dev signals).
@@ -319,6 +320,7 @@ export function extractFromHtml(html, pageUrl, meta = {}) {
         socials,
         contactLinks: [...new Set(contactLinks)],
         ownerCandidates,
+        employeeEvidence: extractEmployeeEvidence($, pageUrl),
         audit: auditPage(cheerio.load(html), html, pageUrl, meta),
     };
 }
@@ -360,12 +362,14 @@ export function mergeSiteResults(pages, websiteUrl) {
     const phones = new Set();
     const socials = {};
     const owners = [];
+    const employeeClaims = [];
     let audit = null;
     for (const p of pages) {
         p.emails.forEach((e) => emails.add(e));
         p.phones.forEach((x) => phones.add(x));
         for (const [k, v] of Object.entries(p.socials)) socials[k] ??= v;
         owners.push(...p.ownerCandidates);
+        employeeClaims.push(...(p.employeeEvidence || []));
         if (!audit && p.isHomepage) audit = p.audit;
     }
     if (!audit && pages[0]) audit = pages[0].audit;
@@ -384,5 +388,6 @@ export function mergeSiteResults(pages, websiteUrl) {
     }
     // An address such as jane.smith@ only establishes a possible contact, not ownership.
     const emailContact = !owner ? ownerFromEmail(ranked, websiteUrl) : null;
-    return { emails: ranked, phones: [...phones], socials, owner, ownerCandidates: [...owners, ...(emailContact ? [emailContact] : [])], audit, pagesVisited: pages.map((p) => p.url) };
+    const employeeEvidence = employeeClaims.length && employeeClaims.every((e) => e.min === employeeClaims[0].min && e.max === employeeClaims[0].max) ? employeeClaims[0] : null;
+    return { employeeEvidence, emails: ranked, phones: [...phones], socials, owner, ownerCandidates: [...owners, ...(emailContact ? [emailContact] : [])], audit, pagesVisited: pages.map((p) => p.url) };
 }
