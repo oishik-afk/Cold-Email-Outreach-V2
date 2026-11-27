@@ -123,9 +123,9 @@ export function scoreLead(lead) {
     if (!lead.email) score = Math.round(score * 0.75); // still useful for calls, but less for email outreach
     score = Math.max(0, Math.min(100, score));
 
-    let tier = 'Cold';
-    if (score >= 55) tier = 'Hot';
-    else if (score >= 35) tier = 'Warm';
+    let tier = 'Low Opportunity';
+    if (score >= 55) tier = 'High Opportunity';
+    else if (score >= 35) tier = 'Medium Opportunity';
 
     return {
         leadScore: score,

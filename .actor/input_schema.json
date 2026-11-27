@@ -4,7 +4,7 @@
   "schemaVersion": 1,
   "properties": {
     "searchTerms": {
-      "title": "🔍 What businesses to target",
+      "title": "\ud83d\udd0d What businesses to target",
       "type": "array",
       "description": "Business types / keywords as you would type them into Google Maps, e.g. \"dentist\", \"plumber\", \"real estate agency\", \"restaurant\". One search runs per term per location.",
       "editor": "stringList",
@@ -14,7 +14,7 @@
       "sectionCaption": "Search"
     },
     "locations": {
-      "title": "📍 Locations",
+      "title": "\ud83d\udccd Locations",
       "type": "array",
       "description": "Any city, neighbourhood, region or postal code, e.g. \"Toronto, ON, Canada\", \"Salt Lake, Kolkata\", \"Austin, TX\", \"M5V 2T6\".",
       "editor": "stringList",
@@ -25,7 +25,7 @@
     "maxPlacesPerSearch": {
       "title": "Max businesses per search term & location",
       "type": "integer",
-      "description": "Google Maps shows ~120 results per search. Turn on Deep search below to go beyond that for big cities.",
+      "description": "Target count of eligible businesses per search term/location (best effort). Scraper collects a larger candidate pool first; may return fewer if results are exhausted.",
       "default": 40,
       "minimum": 1,
       "maximum": 5000
@@ -39,7 +39,7 @@
     "gridSize": {
       "title": "Grid size for deep search",
       "type": "integer",
-      "description": "3 = 3×3 = 9 searches per term/location. Use 4–6 for large metros.",
+      "description": "3 = 3\u00d73 = 9 searches per term/location. Use 4\u20136 for large metros.",
       "default": 3,
       "minimum": 1,
       "maximum": 10
@@ -47,7 +47,7 @@
     "language": {
       "title": "Language",
       "type": "string",
-      "description": "Google Maps interface language. Keep \"en\" — the parser is tuned for English labels.",
+      "description": "Google Maps interface language. Keep \"en\" \u2014 the parser is tuned for English labels.",
       "default": "en",
       "editor": "textfield"
     },
@@ -77,7 +77,7 @@
       "type": "string",
       "editor": "textfield",
       "isSecret": true,
-      "description": "Get it at hunter.io → API. Each business website's domain is searched in Hunter to find emails and named decision-makers. Leave empty to skip Hunter (or set the HUNTER_API_KEY environment variable).",
+      "description": "Get it at hunter.io \u2192 API. Each business website's domain is searched in Hunter to find emails and named decision-makers. Leave empty to skip Hunter (or set the HUNTER_API_KEY environment variable).",
       "sectionCaption": "Hunter.io email finder"
     },
     "hunterMode": {
@@ -125,9 +125,9 @@
       "default": false
     },
     "minLeadScore": {
-      "title": "Minimum lead score (0–100)",
+      "title": "Minimum lead score (0\u2013100)",
       "type": "integer",
-      "description": "Higher score = bigger marketing gap and easier to reach. 55+ = Hot, 35+ = Warm.",
+      "description": "Marketing opportunity score, NOT engagement. 0\u201334 Low Opportunity, 35\u201354 Medium Opportunity, 55+ High Opportunity.",
       "default": 0,
       "minimum": 0,
       "maximum": 100
@@ -188,6 +188,57 @@
       "minimum": 1,
       "maximum": 1000,
       "description": "Maximum total emails to retrieve per company. Hunter pages results with offset; higher caps can consume more API credits."
+    },
+    "discoveryMultiplier": {
+      "title": "Candidate discovery multiplier",
+      "type": "integer",
+      "default": 4,
+      "minimum": 1,
+      "maximum": 10,
+      "description": "For a target of 10 and multiplier of 4, scan up to 40 Google Maps listings before selecting eligible leads. More scanning costs more."
+    },
+    "categoryMatchMode": {
+      "title": "Business type relevance",
+      "type": "string",
+      "editor": "select",
+      "enum": [
+        "relevant",
+        "off"
+      ],
+      "enumTitles": [
+        "Reject clear category mismatches (e.g. taxi vs car rental)",
+        "Off \u2014 keep Google Maps categories"
+      ],
+      "default": "relevant"
+    },
+    "locationMode": {
+      "title": "Location filtering",
+      "type": "string",
+      "editor": "select",
+      "enum": [
+        "city",
+        "off"
+      ],
+      "enumTitles": [
+        "Requested city \u2014 address verification (best effort)",
+        "Off \u2014 include nearby areas"
+      ],
+      "default": "city",
+      "description": "Any user-entered location. Excludes clearly different cities using addresses; keeps uncertain neighborhoods labeled unverified. Not a municipal polygon guarantee."
+    },
+    "hunterCompanyEnrichment": {
+      "title": "Hunter Company Enrichment (may cost credits)",
+      "type": "boolean",
+      "default": true,
+      "description": "Look up company-level employee estimates/industry by website domain. Not official MSME certification; requires Hunter API access and credits."
+    },
+    "maxCompanyLookups": {
+      "title": "Maximum Hunter company lookups per run",
+      "type": "integer",
+      "default": 20,
+      "minimum": 0,
+      "maximum": 500,
+      "description": "Cost safeguard; only eligible businesses with websites can be enriched."
     }
   },
   "required": [

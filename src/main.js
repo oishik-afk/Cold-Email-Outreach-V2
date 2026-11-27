@@ -12,7 +12,10 @@ import { createMapsRouterHandlers, searchUrl, LABELS } from './maps.js';
 import { geocode, buildGrid } from './lib/geo.js';
 import { crawlWebsites } from './lib/siteCrawler.js';
 import { buildLead, passesFilters } from './lib/output.js';
-import { enrichWithHunter } from './lib/hunter.js';
+import { enrichWithHunter, HunterClient, domainForHunter } from './lib/hunter.js';
+import { applyCompanySize } from './lib/sme.js';
+import { matchRequestedLocation } from './lib/locationMatch.js';
+import { matchBusinessType } from './lib/targeting.js';
 
 await Actor.init();
 
@@ -40,6 +43,11 @@ const input = {
     hunterFindOwnerEmail: raw.hunterFindOwnerEmail ?? true,
     hunterLimit: raw.hunterLimit ?? 100,
     hunterMaxEmails: raw.hunterMaxEmails ?? 100,
+    discoveryMultiplier: raw.discoveryMultiplier ?? 4,
+    locationMode: raw.locationMode ?? 'city',
+    categoryMatchMode: raw.categoryMatchMode ?? 'relevant',
+    hunterCompanyEnrichment: raw.hunterCompanyEnrichment ?? true,
+    maxCompanyLookups: raw.maxCompanyLookups ?? 20,
 };
 if (input.hunterMode !== 'off' && !input.hunterApiKey) {
     log.warning('No Hunter API key provided (input "hunterApiKey" or env HUNTER_API_KEY) — Hunter enrichment is off.');
@@ -60,15 +68,23 @@ const state = await Actor.useState('LEADS_STATE', {
     sitePages: {}, // placeKey -> [page extraction]
     pushed: {}, // placeKey -> true
     hunterCache: {}, // domain -> Hunter result (never pay twice for a domain)
-    stats: { places: 0, pushed: 0, filtered: 0, closed: 0 },
+    stats: { places: 0, pushed: 0, filtered: 0, closed: 0,
+        outsideLocation: 0, wrongBusinessType: 0, locationUnverified: 0,
+        stoppedAtTarget: 0, candidates: 0, companyLookups: 0 },
 });
 
+// Each term/location pair has its own requested number of eligible businesses.
+const savedPerSearch = {};
+const searchKeyFor = (place) => `${place.searchTerm}|${place.searchLocation}`.toLowerCase();
 async function pushLead(place, site) {
     if (state.pushed[place.placeKey]) return;
-    state.pushed[place.placeKey] = true;
+    const key = searchKeyFor(place);
+    if ((savedPerSearch[key] || 0) >= input.maxPlacesPerSearch) return;
     const lead = buildLead(place, site, { searchTerm: place.searchTerm, location: place.searchLocation });
     if (!passesFilters(lead, input)) { state.stats.filtered += 1; return; }
     await Actor.pushData(lead);
+    state.pushed[place.placeKey] = true;
+    savedPerSearch[key] = (savedPerSearch[key] || 0) + 1;
     state.stats.pushed += 1;
 }
 
@@ -82,14 +98,21 @@ const handlers = createMapsRouterHandlers({
             state.stats.closed += 1;
             return;
         }
+        const locationResult = matchRequestedLocation(place, location, input.locationMode);
+        const categoryResult = matchBusinessType(term, place, input.categoryMatchMode);
+        if (!locationResult.keep) { state.stats.outsideLocation += 1; return; }
+        if (!categoryResult.keep) { state.stats.wrongBusinessType += 1; return; }
+        if (locationResult.method === 'unverified') state.stats.locationUnverified += 1;
+        place.locationMatch = locationResult.method === 'address' ? 'Address matched' : 'Unverified — check manually';
+        place.locationMethod = locationResult.method;
+        place.categoryMatch = categoryResult.reason;
         place.searchTerm = term;
         place.searchLocation = location;
         state.places[place.placeKey] = place;
         state.stats.places += 1;
         log.info(`✓ ${place.name} | ${place.phone ?? 'no phone'} | ${place.website ?? 'NO WEBSITE'}`);
         await Actor.setStatusMessage(`Maps: ${state.stats.places} businesses scraped`);
-        // Businesses with no website are final right away (that's a hot web-dev lead!)
-        if (!place.website || !input.scrapeWebsites) await pushLead(place, null);
+        // Save only after discovery, so each term/location can meet its target first.
     },
 });
 
@@ -156,21 +179,37 @@ log.info(`Starting Google Maps stage with ${startRequests.length} search request
 await mapsCrawler.run(startRequests);
 log.info(`Maps stage done: ${state.stats.places} businesses (${state.stats.closed} closed skipped).`);
 
-// ---------------- Stage 2: Business websites ----------------
-const withSite = Object.values(state.places).filter((p) => p.website && !state.pushed[p.placeKey]);
-if (input.scrapeWebsites && withSite.length) {
-    await Actor.setStatusMessage(`Enriching ${withSite.length} websites (emails, owners, audit)…`);
-    const sites = await crawlWebsites(withSite, {
+// ---------------- Stages 2/2.5/3: selected candidates, enrichment and output ----------------
+// Scan more candidates than the requested count, but enrich only a bounded pool.
+const ordered = Object.values(state.places);
+state.stats.candidates = ordered.length;
+const selected = [];
+const selectedPerSearch = {};
+for (const place of ordered) {
+    const key = searchKeyFor(place);
+    const cap = Math.ceil(input.maxPlacesPerSearch * input.discoveryMultiplier); // include additional candidates if earlier ones lack email or fail score filters
+    if ((selectedPerSearch[key] || 0) >= cap) continue;
+    // Pre-enrichment cheap filters (do not reject email/score-dependent leads yet).
+    if (input.onlyWithoutWebsite && place.website) { state.stats.filtered += 1; continue; }
+    if (input.maxRating && place.rating != null && place.rating > input.maxRating) { state.stats.filtered += 1; continue; }
+    if (input.excludeKeywords?.some((kw) => kw && `${place.name} ${place.category}`.toLowerCase().includes(String(kw).toLowerCase()))) {
+        state.stats.filtered += 1; continue;
+    }
+    selectedPerSearch[key] = (selectedPerSearch[key] || 0) + 1;
+    selected.push(place);
+}
+const withSite = selected.filter((p) => p.website && input.scrapeWebsites);
+let enriched = {};
+if (withSite.length) {
+    await Actor.setStatusMessage(`Enriching ${withSite.length} business websites...`);
+    enriched = await crawlWebsites(withSite, {
         proxyConfiguration,
         maxPagesPerWebsite: input.maxPagesPerWebsite,
         maxConcurrency: input.websiteMaxConcurrency,
         store: state.sitePages,
     });
-    // ---------------- Stage 2.5: Hunter.io (domain -> emails & people) ----------------
-    let enriched = sites;
     if (input.hunterMode !== 'off') {
-        await Actor.setStatusMessage(`Hunter: looking up emails for ${withSite.length} domains…`);
-        const res = await enrichWithHunter(withSite, sites, {
+        const res = await enrichWithHunter(withSite, enriched, {
             apiKey: input.hunterApiKey,
             mode: input.hunterMode,
             findOwnerEmail: input.hunterFindOwnerEmail,
@@ -178,20 +217,47 @@ if (input.scrapeWebsites && withSite.length) {
             maxEmails: input.hunterMaxEmails,
             cache: state.hunterCache,
             log,
-            onProgress: (done, total) => Actor.setStatusMessage(`Hunter: ${done}/${total} domains`),
         });
         enriched = res.sites;
         state.stats.hunter = res.stats;
     }
-    // ---------------- Stage 3: merge + score + push ----------------
-    for (const place of withSite) await pushLead(place, enriched[place.placeKey] || null);
+    if (input.hunterCompanyEnrichment && input.hunterApiKey && input.maxCompanyLookups > 0) {
+        const client = new HunterClient({ apiKey: input.hunterApiKey, log });
+        state.companyCache ||= {};
+        let calls = 0;
+        for (const place of withSite) {
+            const domain = domainForHunter(enriched[place.placeKey]?.audit?.finalUrl) || domainForHunter(place.website);
+            if (!domain) continue;
+            const cacheKey = `company:${domain}`;
+            if (!(cacheKey in state.companyCache)) {
+                if (calls >= input.maxCompanyLookups || client.disabled) break;
+                const company = await client.companyEnrichment(domain);
+                // Cache unknown only if API access has not been disabled.
+                if (!client.disabled) state.companyCache[cacheKey] = company;
+                calls++;
+            }
+            if (cacheKey in state.companyCache) {
+                enriched[place.placeKey] = applyCompanySize(enriched[place.placeKey], state.companyCache[cacheKey]);
+            }
+        }
+        state.stats.companyLookups = calls;
+        state.stats.companyEnrichmentDisabled = client.disabled || null;
+    }
 }
-
-// Any leftovers (e.g. scrapeWebsites disabled mid-run)
-for (const place of Object.values(state.places)) await pushLead(place, null);
+for (const place of selected) {
+    await pushLead(place, enriched[place.placeKey] || null);
+}
+state.stats.stoppedAtTarget = Object.values(savedPerSearch).filter((n) => n === input.maxPlacesPerSearch).length;
+state.stats.perSearch = savedPerSearch;
 
 const summary = { ...state.stats, finishedAt: new Date().toISOString(), input: { ...input, hunterApiKey: input.hunterApiKey ? '***' : null } };
 await Actor.setValue('RUN_SUMMARY', summary);
+log.info(`Diagnostics: ${state.stats.candidates} discovered and eligible; rejected ${state.stats.outsideLocation} other-city, ${state.stats.wrongBusinessType} wrong-type; ${state.stats.locationUnverified} location-uncertain; ${state.stats.pushed} saved.`);
+for (const term of input.searchTerms) for (const location of input.locations) {
+    const key = `${term}|${location}`.toLowerCase();
+    const got = savedPerSearch[key] || 0;
+    if (got < input.maxPlacesPerSearch) log.warning(`Only ${got}/${input.maxPlacesPerSearch} eligible leads for ${term} in ${location}; Google Maps candidate pool or post-enrichment filters exhausted. Try deep search or increase discoveryMultiplier.`);
+}
 await Actor.setStatusMessage(`Done: ${state.stats.pushed} leads saved (${state.stats.filtered} filtered out, ${state.stats.closed} closed skipped).`, { isStatusMessageTerminal: true });
 log.info('Summary', summary);
 await Actor.exit();

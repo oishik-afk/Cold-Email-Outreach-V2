@@ -143,6 +143,13 @@ export class HunterClient {
         };
     }
 
+    /** Optional paid Hunter company enrichment. Missing company is normal. */
+    async companyEnrichment(domain) {
+        const body = await this.request('companies/find', { domain });
+        if (body?.data) this.stats.companyEnrichments = (this.stats.companyEnrichments || 0) + 1;
+        return body?.data || null;
+    }
+
     /** Email Finder: most likely email for a known person at a domain. */
     async emailFinder(domain, fullName) {
         const clean = String(fullName || '').replace(/^(Dr|Mr|Mrs|Ms)\.?\s+/i, '').trim();

@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { scoreLead } from '../src/lib/scoring.js';
+import { matchBusinessType } from '../src/lib/targeting.js';
+import { matchRequestedLocation } from '../src/lib/locationMatch.js';
+import { companySizeFromHunter } from '../src/lib/sme.js';
+
+assert.equal(scoreLead({ website: null, email: null }).leadTier, 'Low Opportunity');
+assert.equal(scoreLead({ website: null, email: 'founder@sample.org', ownerName: 'Jane Smith' }).leadTier, 'Medium Opportunity');
+assert.equal(scoreLead({ website: null, email: 'founder@sample.org', ownerName: 'Jane Smith', rating: 2, reviewsCount: 0, isClaimed: false }).leadTier, 'High Opportunity');
+assert.equal(matchBusinessType('Car rental', { category: 'Taxi service', name: 'GTA Cab' }).keep, false);
+assert.equal(matchBusinessType('Car rental', { category: 'Car rental agency', name: 'Blind Spot Car Rental' }).keep, true);
+assert.equal(matchBusinessType('Dentist', { category: 'Dental clinic', name: 'Smile' }).keep, true);
+assert.equal(matchRequestedLocation({ city: 'Mississauga', address: '123 Main St, Mississauga, ON, Canada' }, 'Toronto, ON, Canada').keep, false);
+assert.equal(matchRequestedLocation({ city: 'Toronto', address: '123 Main St, Toronto, ON, Canada' }, 'Toronto, ON, Canada').keep, true);
+assert.equal(matchRequestedLocation({ city: 'North York', address: '123 Main St, North York, Ontario' }, 'Toronto, ON, Canada').method, 'unverified');
+assert.equal(matchRequestedLocation({ city: 'Kolkata', address: '1 Park Street, Kolkata, West Bengal, India' }, 'Kolkata, West Bengal, India').keep, true);
+assert.equal(companySizeFromHunter({ metrics: { employees: '11-50', employeesCount: 42 } }).businessSize, 'Small');
+assert.equal(companySizeFromHunter({ metrics: { employees: '51-200' } }).businessSize, 'Ambiguous range');
+assert.equal(companySizeFromHunter(null).msmeStatus, 'Not verified');
+console.log('IMPROVEMENTS TESTS PASSED');

@@ -3,7 +3,7 @@
   "fields": {},
   "views": {
     "leads": {
-      "title": "Cold leads",
+      "title": "Lead opportunities",
       "description": "Outreach-ready view with broad industry classification and explicitly unverified MSME status.",
       "transformation": {
         "fields": [
@@ -16,6 +16,16 @@
           "industryConfidence",
           "msmeStatus",
           "businessSize",
+          "employeeCount",
+          "employeeRange",
+          "sizeSource",
+          "sizeConfidence",
+          "smeProspect",
+          "msmeEvidence",
+          "companyIndustry",
+          "locationMatch",
+          "locationMethod",
+          "categoryMatch",
           "ownerName",
           "ownerTitle",
           "email",
@@ -36,7 +46,7 @@
         "component": "table",
         "properties": {
           "leadTier": {
-            "label": "Tier",
+            "label": "Opportunity level",
             "format": "text"
           },
           "leadScore": {
@@ -126,6 +136,30 @@
           "emailPriority": {
             "label": "Email category",
             "format": "text"
+          },
+          "employeeCount": {
+            "label": "Employee count (estimate)",
+            "format": "number"
+          },
+          "employeeRange": {
+            "label": "Employee range",
+            "format": "text"
+          },
+          "sizeSource": {
+            "label": "Size evidence source",
+            "format": "text"
+          },
+          "smeProspect": {
+            "label": "SME prospect",
+            "format": "text"
+          },
+          "locationMatch": {
+            "label": "Location verification",
+            "format": "text"
+          },
+          "categoryMatch": {
+            "label": "Business type match",
+            "format": "text"
           }
         }
       }
@@ -140,6 +174,16 @@
           "industryConfidence",
           "msmeStatus",
           "businessSize",
+          "employeeCount",
+          "employeeRange",
+          "sizeSource",
+          "sizeConfidence",
+          "smeProspect",
+          "msmeEvidence",
+          "companyIndustry",
+          "locationMatch",
+          "locationMethod",
+          "categoryMatch",
           "ownerStatus",
           "ownerName",
           "ownerTitle",
@@ -211,6 +255,30 @@
           "emailPriority": {
             "label": "Email category",
             "format": "text"
+          },
+          "employeeCount": {
+            "label": "Employee count (estimate)",
+            "format": "number"
+          },
+          "employeeRange": {
+            "label": "Employee range",
+            "format": "text"
+          },
+          "sizeSource": {
+            "label": "Size evidence source",
+            "format": "text"
+          },
+          "smeProspect": {
+            "label": "SME prospect",
+            "format": "text"
+          },
+          "locationMatch": {
+            "label": "Location verification",
+            "format": "text"
+          },
+          "categoryMatch": {
+            "label": "Business type match",
+            "format": "text"
           }
         }
       }
@@ -265,7 +333,7 @@
             "format": "text"
           },
           "websiteAudit.copyrightYear": {
-            "label": "© year",
+            "label": "\u00a9 year",
             "format": "number"
           },
           "isClaimed": {

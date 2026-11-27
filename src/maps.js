@@ -130,7 +130,8 @@ export async function extractPlace(page) {
     });
 
     const url = page.url();
-    const coords = url.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+    // @lat,lng describes the Maps camera, NOT the business. Use place-specific coordinates only.
+    const coords = url.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
     const pid = url.match(/!19s(ChIJ[^!?&]+)/);
     return {
         ...d,
@@ -158,7 +159,7 @@ export function createMapsRouterHandlers({ state, input, onPlace }) {
             }
 
             const already = state.enqueued[searchKey] || 0;
-            const remaining = input.maxPlacesPerSearch - already;
+            const remaining = Math.max(input.maxPlacesPerSearch, Math.ceil(input.maxPlacesPerSearch * (input.discoveryMultiplier || 4))) - already;
             if (remaining <= 0) return;
 
             const links = await scrollFeed(page, remaining + 10);
@@ -171,7 +172,7 @@ export function createMapsRouterHandlers({ state, input, onPlace }) {
                 if (fresh.length >= remaining) break;
             }
             state.enqueued[searchKey] = already + fresh.length;
-            log.info(`[${term} @ ${location}] ${request.userData.cell ? `cell ${request.userData.cell} ` : ''}found ${links.length} listings, ${fresh.length} new (total ${state.enqueued[searchKey]}/${input.maxPlacesPerSearch}).`);
+            log.info(`[${term} @ ${location}] ${request.userData.cell ? `cell ${request.userData.cell} ` : ''}found ${links.length} listings, ${fresh.length} new (total ${state.enqueued[searchKey]}/${Math.ceil(input.maxPlacesPerSearch * (input.discoveryMultiplier || 4))}).`);
 
             await crawler.addRequests(fresh.map(({ href, key }) => {
                 const u = new URL(href);
